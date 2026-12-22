@@ -1,0 +1,7 @@
+/target
+Cargo.lock
+downloads/
+*.mp4
+*.m4v
+*.m4a
+*.part
