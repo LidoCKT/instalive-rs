@@ -34,8 +34,8 @@ impl Action {
     about = "Download and recover Instagram Live MPEG-DASH streams.\n\nThe downloader is deliberately conservative: existing fragments are reused, downloads are committed atomically, and source fragments are only removed after ffmpeg and ffprobe have both accepted the merged file."
 )]
 pub struct Cli {
-    /// URL of the Instagram DASH MPD
-    pub url: String,
+    /// URL of the Instagram DASH MPD (if omitted, prompts interactively)
+    pub url: Option<String>,
 
     /// Action to perform
     #[arg(short = 'a', long = "action", value_enum, default_value_t = Action::All)]
@@ -160,7 +160,46 @@ pub fn normalize_legacy_args(argv: &[String]) -> Vec<String> {
     normalized
 }
 
+pub fn clean_pasted_url(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        trimmed[1..trimmed.len() - 1].trim().to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+pub fn prompt_for_url() -> Result<String> {
+    use std::io::{self, Write};
+    let stdin = io::stdin();
+    let mut line = String::new();
+    loop {
+        print!("Enter Instagram Live MPD URL: ");
+        io::stdout().flush()?;
+        line.clear();
+        let bytes = stdin.read_line(&mut line)?;
+        if bytes == 0 {
+            bail!("No MPD URL provided");
+        }
+        let cleaned = clean_pasted_url(&line);
+        if !cleaned.is_empty() {
+            return Ok(cleaned);
+        }
+    }
+}
+
 pub fn run_action(args: &Cli) -> Result<i32> {
+    let url = match &args.url {
+        Some(u) => clean_pasted_url(u),
+        None => prompt_for_url()?,
+    };
+    if url.is_empty() {
+        bail!("MPD URL cannot be empty");
+    }
+
     let max_segments = match args.max_segments {
         Some(v) if v <= 0 => bail!("--max-segments must be greater than zero"),
         Some(v) => Some(v as usize),
@@ -171,7 +210,7 @@ pub fn run_action(args: &Cli) -> Result<i32> {
     let started_at = now_local();
     let output_root = args.dir.clone();
     let save_path = if args.action.is_auto_job() && !args.exact_dir && !args.list_formats {
-        let created = create_job_directory(&output_root, &args.url, started_at)?;
+        let created = create_job_directory(&output_root, &url, started_at)?;
         let resolved = created.canonicalize().unwrap_or_else(|_| created.clone());
         log_info!("Job directory: {}", resolved.display());
         created
@@ -184,7 +223,7 @@ pub fn run_action(args: &Cli) -> Result<i32> {
     };
 
     let mut downloader = InstaliveDownloader::new(DownloaderConfig {
-        url: args.url.clone(),
+        url,
         save_path,
         quality: args.quality.clone(),
         workers: args.threads,

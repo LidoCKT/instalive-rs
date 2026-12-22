@@ -5,23 +5,23 @@ Rust implementation of `instalive.py` for downloading and recovering Instagram L
 ## Features
 
 - Full feature and CLI parity with `instalive.py` (`all`, `live`, `video`, `audio`, `merge`, `check`, `manual`, `info`, `import`, plus legacy `--action import:PATH`).
+- **Interactive mode**: Double-clicking `instalive.exe` (or running without a URL) prompts for the MPD URL directly via `stdin` (no quotes needed even when the URL contains `&`) and pauses before closing the console window.
 - Pure-Rust TLS (`rustls`), so no OpenSSL DLLs/shared libraries are required.
 - Crash-safe `download-state.json` compatible with `instalive.py` (supports resuming downloads across Python and Rust versions).
 - Windows-friendly atomic file replacement with retry handling for transient antivirus/indexer locks.
 - Multi-threaded bounded downloading, `FBPredictedMedia` Number backfill with `$Time$` fallback, live edge monitoring, continuity checks, and `ffmpeg`/`ffprobe` merge & validation.
 
-## Prebuilt Binaries (GitHub Actions)
+## Prebuilt Binaries (GitHub Releases / Actions)
 
-GitHub Actions automatically builds binaries for:
+Prebuilt binaries are automatically built for:
 
 | Platform | Rust Target | Artifact |
 | --- | --- | --- |
 | Windows x86-64 | `x86_64-pc-windows-msvc` | `instalive-windows-x86_64.zip` |
 | Linux x86-64 | `x86_64-unknown-linux-gnu` | `instalive-linux-x86_64.tar.gz` |
 | Linux ARMv8 / ARM64 (e.g. Oracle ARM) | `aarch64-unknown-linux-gnu` | `instalive-linux-armv8.tar.gz` |
-| Linux x86 (32-bit) | `i686-unknown-linux-gnu` | `instalive-linux-x86.tar.gz` |
 
-- Download artifacts from any **Actions** run, or from **Releases** when a `v*` tag is pushed.
+- Download permanent binaries from **Releases**, or latest CI builds from **Actions** artifacts.
 - You can also trigger a manual build for a single platform or all platforms via **Actions -> Build & Release -> Run workflow**.
 
 ## Prerequisites
@@ -40,25 +40,18 @@ sudo apt-get install -y gcc-aarch64-linux-gnu
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
 CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
 cargo build --release --target aarch64-unknown-linux-gnu
-
-# Cross-compile for Linux x86 32-bit (on Ubuntu/Debian)
-rustup target add i686-unknown-linux-gnu
-sudo apt-get install -y gcc-multilib
-CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=gcc \
-cargo build --release --target i686-unknown-linux-gnu
 ```
 
 ## Usage Examples
 
 ```powershell
-# Inspect MPD info and available formats
+# Interactive mode (double-click instalive.exe or omit URL; paste raw URL without quotes)
+.\instalive.exe
+.\instalive.exe -q 720p --cleanup
+
+# Command-line mode (wrap URL in quotes because Instagram URLs contain '&')
 .\instalive.exe "<MPD_URL>" --action info
 .\instalive.exe "<MPD_URL>" --list-formats
-
-# Full download (live monitor if dynamic -> history backfill -> check -> merge)
-.\instalive.exe "<MPD_URL>"
-
-# Specify quality, threads, output directory, and cleanup fragments after verified merge
 .\instalive.exe "<MPD_URL>" -q 720p -t 8 -d downloads --cleanup
 
 # Resume or merge an existing job directory offline

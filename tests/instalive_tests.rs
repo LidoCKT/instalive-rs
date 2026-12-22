@@ -1,6 +1,6 @@
 use chrono::DateTime;
 use clap::Parser;
-use instalive::cli::{normalize_legacy_args, Action, Cli};
+use instalive::cli::{clean_pasted_url, normalize_legacy_args, Action, Cli};
 use instalive::downloader::{
     DownloaderConfig, HistoryOptions, InstaliveDownloader,
 };
@@ -108,6 +108,25 @@ fn test_legacy_cli_args() {
     );
     assert_eq!(cli.threads, 4);
     assert!(cli.debug);
+}
+
+#[test]
+fn test_interactive_cli_and_clean_pasted_url() {
+    let cli = Cli::try_parse_from(["instalive"]).unwrap();
+    assert!(cli.url.is_none());
+    assert_eq!(cli.action, Action::All);
+
+    let cli_flags = Cli::try_parse_from(["instalive", "-q", "720p", "--cleanup"]).unwrap();
+    assert!(cli_flags.url.is_none());
+    assert_eq!(cli_flags.quality.as_deref(), Some("720p"));
+    assert!(cli_flags.cleanup);
+
+    let raw = "  \"https://example.com/live.mpd?a=1&b=2&c=3\" \r\n";
+    assert_eq!(clean_pasted_url(raw), "https://example.com/live.mpd?a=1&b=2&c=3");
+    assert_eq!(
+        clean_pasted_url("https://example.com/live.mpd?a=1&b=2"),
+        "https://example.com/live.mpd?a=1&b=2"
+    );
 }
 
 const SAMPLE_MPD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>

@@ -2,7 +2,15 @@ use clap::Parser;
 use instalive::cli::{normalize_legacy_args, run_action, Cli};
 use instalive::downloader::{set_interrupted, InterruptedError};
 use instalive::{log, log_error, log_warn};
+use std::io::{self, Write};
 use std::process::ExitCode;
+
+fn pause_before_exit() {
+    print!("\nPress Enter to exit...");
+    let _ = io::stdout().flush();
+    let mut dummy = String::new();
+    let _ = io::stdin().read_line(&mut dummy);
+}
 
 fn main() -> ExitCode {
     let raw_args: Vec<String> = std::env::args().collect();
@@ -12,13 +20,14 @@ fn main() -> ExitCode {
         normalized.extend(normalize_legacy_args(&raw_args[1..]));
     }
     let args = Cli::parse_from(normalized);
+    let interactive = args.url.is_none();
     log::init(args.verbose);
 
     let _ = ctrlc::set_handler(|| {
         set_interrupted();
     });
 
-    match run_action(&args) {
+    let code = match run_action(&args) {
         Ok(code) => ExitCode::from(code as u8),
         Err(err) => {
             if err.is::<InterruptedError>() {
@@ -32,5 +41,10 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         }
+    };
+
+    if interactive {
+        pause_before_exit();
     }
+    code
 }
